@@ -19,6 +19,7 @@ from .models import (
 from .planning import build_save_plan, price_play
 from .playbook import CATALOG, eligible_plays, eligibility_reason, get_play
 from .scoring import churn_score, health_score, risk_band, score_accounts, sigmoid
+from .sensitivity import SensitivityPoint, SensitivityReport, sensitivity_sweep
 from .synthetic import LabelledAccount, generate_accounts
 
 __version__ = "0.1.0"
@@ -33,6 +34,8 @@ __all__ = [
     "PlayAssignment",
     "SavePlan",
     "SavePlay",
+    "SensitivityPoint",
+    "SensitivityReport",
     "__version__",
     "auc",
     "build_save_plan",
@@ -49,5 +52,6 @@ __all__ = [
     "risk_band",
     "run_evaluation",
     "score_accounts",
+    "sensitivity_sweep",
     "sigmoid",
 ]

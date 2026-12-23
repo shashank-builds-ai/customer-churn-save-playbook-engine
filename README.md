@@ -43,7 +43,7 @@ under the same hours and discount budget, and random assignment by ~3.5×
 — because it spends scarce CSM time where churn probability × efficacy ×
 ARR per hour is highest, not merely where ARR is largest.
 
-79 tests, all passing (`pytest -q`).
+87 tests, all passing (`pytest -q`).
 
 ## The business problem
 
@@ -113,10 +113,40 @@ churn-save demo                              # riskiest accounts + save plan
 churn-save evaluate --n 3000 --seed 1234
 churn-save plan --input examples/sample_input.json
 PYTHONPATH=src python3 examples/quickstart.py
-.venv/bin/pytest -q                          # 79 tests
+.venv/bin/pytest -q                          # 87 tests
 ```
 
 No install needed for a look: `PYTHONPATH=src python3 -m churn_save.cli demo`.
+
+## Capacity & budget sensitivity
+
+A single plan says what to do with the CSM hours and discount budget
+you have; leadership asks what *more* would buy. `sensitivity_sweep`
+re-runs the constrained planner over a capacity × budget multiplier
+grid and reports, per scenario, assignments, expected retained ARR,
+net value, which constraint is binding (≥98% utilised), and the
+marginal net value of each extra CSM hour / discount dollar versus
+the base (1.0×, 1.0×) scenario — plus the knee: the first capacity
+multiplier whose marginal value per extra hour drops below a stated
+threshold (default $500/h). On the synthetic demo book below the knee
+is 1.25× capacity; past that, extra hours buy little because the
+high-value plays are already funded. That number measures the
+planner on seeded synthetic accounts, not a real book.
+
+```bash
+churn-save sensitivity --n 300 --seed 42            # JSON sweep
+churn-save sensitivity --n 300 --seed 42 --format csv
+```
+
+```python
+from churn_save import generate_accounts, sensitivity_sweep
+accounts = [c.account for c in generate_accounts(n=300, seed=42)]
+report = sensitivity_sweep(accounts, base_capacity_hours=360.0,
+                           base_discount_budget_usd=50_000.0,
+                           budget_multipliers=(0.5, 1.0, 2.0))
+print(report.knee_capacity_multiplier)             # where returns flatten
+print(report.to_csv())                              # spreadsheet-ready
+```
 
 ## Design choices
 
@@ -149,9 +179,10 @@ src/churn_save/
   planning.py    play pricing + capacity/budget-constrained selection
   synthetic.py   seeded labelled generator (hidden true model)
   evaluation.py  AUC / precision@k / calibration / retained ARR vs baselines
-  cli.py         demo | evaluate | plan (JSON)
+  sensitivity.py capacity/budget sensitivity sweep + marginal economics
+  cli.py         demo | evaluate | plan | sensitivity (JSON/CSV)
 examples/        sample_input.json, quickstart.py
-tests/           79 tests
+tests/           87 tests
 ```
 
 ## License

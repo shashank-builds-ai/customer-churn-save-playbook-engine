@@ -1,4 +1,4 @@
-"""CLI: ``churn-save demo|evaluate|plan`` — JSON on stdout."""
+"""CLI: ``churn-save demo|evaluate|plan|sensitivity`` — JSON on stdout."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .models import Account
 from .planning import build_save_plan
 from .playbook import CATALOG
 from .scoring import churn_score, health_score
+from .sensitivity import sensitivity_sweep
 from .synthetic import generate_accounts
 
 
@@ -91,6 +92,16 @@ def main(argv: list[str] | None = None) -> int:
     evaluate.add_argument("--seed", type=int, default=42)
     plan = sub.add_parser("plan", help="save plan from a JSON input file")
     plan.add_argument("--input", required=True)
+    sens = sub.add_parser(
+        "sensitivity",
+        help="capacity/budget sensitivity sweep over synthetic accounts")
+    sens.add_argument("--n", type=int, default=300)
+    sens.add_argument("--seed", type=int, default=42)
+    sens.add_argument("--capacity-hours", type=float, default=None,
+                      help="base CSM hours (default: 1.2 per account)")
+    sens.add_argument("--discount-budget", type=float, default=None,
+                      help="base discount budget USD (default: 1.2%% of ARR)")
+    sens.add_argument("--format", choices=("json", "csv"), default="json")
     args = parser.parse_args(argv)
 
     if args.command == "demo":
@@ -98,6 +109,21 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "evaluate":
         output = run_evaluation(args.n, args.seed).to_dict()
         output["note"] = "synthetic labelled data; not real-world performance"
+    elif args.command == "sensitivity":
+        accounts = [c.account for c in generate_accounts(n=args.n, seed=args.seed)]
+        capacity = args.capacity_hours if args.capacity_hours is not None else 1.2 * args.n
+        budget = (args.discount_budget if args.discount_budget is not None
+                  else 0.012 * sum(a.arr_usd for a in accounts))
+        report = sensitivity_sweep(
+            accounts, capacity, budget,
+            budget_multipliers=(0.5, 1.0, 2.0))
+        if args.format == "csv":
+            sys.stdout.write(report.to_csv())
+            return 0
+        output = {"note": "synthetic accounts (seeded generator); marginal "
+                          "values measure the planner, not a real book",
+                  "accounts": args.n, "seed": args.seed,
+                  "sensitivity": report.to_dict()}
     else:
         output = _plan_from_file(args.input)
     try:
